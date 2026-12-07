@@ -87,6 +87,22 @@ class LoadersModel(BaseSettingsModel):
 
 class PrelaunchModel(BaseSettingsModel):
     """Settings for prelaunch configuration."""
+    install_qt_binding: bool = SettingsField(
+        default=True,
+        title="Install Qt Binding",
+        description=(
+            "Automatically download and extract PySide6 wheels into "
+            "Marvelous Designer's Python environment before launch."
+        ),
+    )
+    pyside6_version: str = SettingsField(
+        default="",
+        title="PySide6 Version",
+        description=(
+            "Explicit PySide6 version to install (e.g. '6.10.1'). "
+            "Leave empty to auto-detect from Marvelous Designer's Qt."
+        ),
+    )
     qt_binding_dir: str = SettingsField(
         default="",
         title="Qt Binding Directory"
@@ -124,7 +140,9 @@ class MarvelousDesignerSettings(BaseSettingsModel):
 
 DEFAULT_MD_VALUES: dict[str, Any] = {
     "prelaunch_settings": {
-        "qt_binding_dir": "/Users/Public/Documents/MarvelousDesigner/Configuration/python311/Lib/site-packages",  # noqa: E501
+        "install_qt_binding": True,
+        "pyside6_version": "",
+        "qt_binding_dir": "C:/Users/Public/Documents/MarvelousDesigner/Configuration/python311/Lib/site-packages",  # noqa: E501
         "plugins_dir": "/Users/Public/Documents/MarvelousDesigner/Configuration/Plugins",  # noqa: E501
     },
     "load": {
