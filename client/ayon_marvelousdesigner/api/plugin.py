@@ -1,5 +1,11 @@
-"""Creator plugin for Marvelous Designer."""
-from ayon_core.pipeline import CreatedInstance, Creator
+"""Creator and loader base plugins for Marvelous Designer."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from ayon_core.pipeline import CreatedInstance, Creator, load
+from ayon_core.pipeline.traits import FileLocation, Representation
 
 from ayon_marvelousdesigner.api.pipeline import (
     get_instances_values,
@@ -97,3 +103,38 @@ class MDCreator(Creator):
         instance = CreatedInstance.from_existing(data, self)
         self.create_context.creator_adds_instance(instance)
         return instance
+
+
+class MDLoader(load.LoaderPlugin):
+    """Base loader plugin for Marvelous Designer."""
+
+    skip_discovery = True
+
+    def get_filepath(self, context: dict) -> str:
+        """Resolve representation file path as a POSIX string.
+
+        Supports both representation traits and legacy context paths.
+
+        Args:
+            context (dict): Loader context dictionary.
+
+        Returns:
+            str: POSIX file path to load.
+        """
+        traits_raw = context["representation"].get("traits")
+        if traits_raw is not None:
+            trait_data = (
+                json.loads(traits_raw)
+                if isinstance(traits_raw, (str, bytes, bytearray))
+                else traits_raw
+            )
+            representation = Representation.from_dict(
+                name=context["representation"]["name"],
+                representation_id=context["representation"]["id"],
+                trait_data=trait_data,
+            )
+            filepath = representation.get_trait(FileLocation).file_path
+        else:
+            filepath = self.filepath_from_context(context)
+
+        return Path(filepath).as_posix()

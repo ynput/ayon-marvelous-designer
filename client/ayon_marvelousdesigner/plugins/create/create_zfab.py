@@ -12,7 +12,7 @@ from ayon_marvelousdesigner.api.pipeline import set_instance
 
 
 class CreateZFab(plugin.MDCreator):
-    """Model creator for Marvelous Designer."""
+    """ZFab creator for Marvelous Designer."""
     identifier = "io.ayon.creators.marvelousdesigner.zfab"
     label = "Zfab"
     product_base_type = "zfab"
@@ -24,9 +24,9 @@ class CreateZFab(plugin.MDCreator):
         """Create a new zfab product instance in Marvelous Designer.
 
         Args:
-        product_name(str): The name of the product to create.
-        instance_data(dict): Data associated with the instance.
-        pre_create_data(dict): Pre-creation configuration data.
+            product_name (str): The name of the product to create.
+            instance_data (dict): Data associated with the instance.
+            pre_create_data (dict): Pre-creation configuration data.
         """
         if pre_create_data.get("use_selection"):
             fabric_index = fabric_api.GetCurrentFabricIndex()
