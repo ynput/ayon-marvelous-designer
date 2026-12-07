@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import ctypes
 import json
-import os
 import platform
 import plistlib
 import re
@@ -78,35 +77,21 @@ class InstallQtBinding(PreLaunchHook):
         if self.extract_wheels(qt_binding_dir, version):
             self.log.info("PySide6 %s is ready.", version)
             self.launch_context.env["QtDir"] = qt_binding_dir.as_posix()
-            plugin_dir = self._find_plugins_dir(qt_binding_dir)
-            if plugin_dir is not None:
-                self.launch_context.env["QT_PLUGIN_PATH"] = (
-                    plugin_dir.as_posix()
-                )
+            plugin_dir = qt_binding_dir / "PySide6" / "plugins"
+            self.launch_context.env["QT_PLUGIN_PATH"] = (
+                plugin_dir.as_posix()
+            )
 
-    def _validate_qt_binding_dir(
-        self,
-        raw_dir: str | dict,
-        platform_name: str | None = None,
-    ) -> Path | None:
-        """Resolve and validate platform-specific qt_binding_dir."""
-        if isinstance(raw_dir, dict):
-            plat = (platform_name or platform.system()).lower()
-            raw_value = raw_dir.get(plat, "")
-        elif isinstance(raw_dir, str):
-            raw_value = raw_dir
-        else:
-            raw_value = ""
-
-        cleaned = raw_value.strip() if isinstance(raw_value, str) else ""
+    def _validate_qt_binding_dir(self, raw_dir: str) -> Path | None:
+        """Validate that qt_binding_dir is a non-empty existing abs path."""
+        cleaned = raw_dir.strip() if isinstance(raw_dir, str) else ""
         if not cleaned:
             self.log.warning(
                 "Qt binding directory is empty; skipping PySide6 install."
             )
             return None
 
-        expanded = os.path.expanduser(os.path.expandvars(cleaned))
-        qt_binding_dir = Path(expanded)
+        qt_binding_dir = Path(cleaned)
         if not qt_binding_dir.is_absolute():
             self.log.warning(
                 "Qt binding directory '%s' must be an absolute path; "
@@ -169,18 +154,17 @@ class InstallQtBinding(PreLaunchHook):
         if sys.platform == "darwin":
             return self._read_macos_qt_version(exe_path)
         if sys.platform.startswith("linux"):
-            return self._read_linux_qt_version(exe_path)
+            return self._read_linux_qt_version(exe_path.parent)
         return None
 
     @staticmethod
     def _read_windows_dll_version(dll_path: Path) -> str | None:
         """Read major.minor.patch from Windows Qt6Core.dll version info."""
-        windll = getattr(ctypes, "windll", None)
-        if windll is None or not dll_path.is_file():
+        if not sys.platform.startswith("win") or not dll_path.is_file():
             return None
 
         try:
-            version_dll = windll.version
+            version_dll = ctypes.windll.version
             path_str = str(dll_path)
             size = version_dll.GetFileVersionInfoSizeW(path_str, None)
             if not size:
@@ -219,42 +203,20 @@ class InstallQtBinding(PreLaunchHook):
 
     @staticmethod
     def _read_macos_qt_version(exe_path: Path) -> str | None:
-        """Read major.minor.patch from QtCore/Qt6Core.framework Info.plist."""
-        contents_dir: Path | None = None
-        if exe_path.suffix == ".app":
-            contents_dir = exe_path / "Contents"
-        else:
-            for parent in exe_path.parents:
-                if parent.suffix == ".app":
-                    contents_dir = parent / "Contents"
-                    break
-        if contents_dir is None:
-            contents_dir = exe_path.parent.parent
-
-        frameworks_dir = contents_dir / "Frameworks"
-        plist_candidates = []
-        for framework_name in ("QtCore.framework", "Qt6Core.framework"):
-            framework_dir = frameworks_dir / framework_name
-            plist_candidates.extend(
-                [
-                    framework_dir / "Resources" / "Info.plist",
-                    (
-                        framework_dir
-                        / "Versions"
-                        / "Current"
-                        / "Resources"
-                        / "Info.plist"
-                    ),
-                    (
-                        framework_dir
-                        / "Versions"
-                        / "A"
-                        / "Resources"
-                        / "Info.plist"
-                    ),
-                ]
-            )
-
+        """Read major.minor.patch from QtCore.framework Info.plist."""
+        contents_dir = exe_path.parent.parent
+        framework_dir = contents_dir / "Frameworks" / "QtCore.framework"
+        plist_candidates = (
+            framework_dir / "Resources" / "Info.plist",
+            (
+                framework_dir
+                / "Versions"
+                / "Current"
+                / "Resources"
+                / "Info.plist"
+            ),
+            framework_dir / "Versions" / "A" / "Resources" / "Info.plist",
+        )
         for plist_path in plist_candidates:
             if not plist_path.is_file():
                 continue
@@ -270,31 +232,15 @@ class InstallQtBinding(PreLaunchHook):
         return None
 
     @staticmethod
-    def _read_linux_qt_version(exe_path: Path) -> str | None:
-        """Read major.minor.patch from libQt6Core.so.X.Y.Z next to MD."""
-        install_dir = (
-            exe_path.resolve().parent
-            if exe_path.exists()
-            else exe_path.parent
-        )
-        search_dirs = (
-            install_dir,
-            install_dir / "lib",
-            install_dir / "lib64",
-            install_dir.parent / "lib",
-            install_dir.parent / "lib64",
-        )
-        for search_dir in search_dirs:
+    def _read_linux_qt_version(install_dir: Path) -> str | None:
+        """Read major.minor.patch from libQt6Core.so.X.Y.Z filename."""
+        for search_dir in (install_dir, install_dir / "lib"):
             if not search_dir.is_dir():
                 continue
-            for entry in sorted(search_dir.glob("libQt6Core.so*")):
-                candidates = [entry.name]
-                if entry.is_symlink():
-                    candidates.append(entry.resolve().name)
-                for candidate in candidates:
-                    match = _LINUX_QT_RE.search(candidate)
-                    if match:
-                        return match.group(1)
+            for entry in sorted(search_dir.glob("libQt6Core.so.*")):
+                match = _LINUX_QT_RE.search(entry.name)
+                if match:
+                    return match.group(1)
         return None
 
     def extract_wheels(
@@ -363,7 +309,8 @@ class InstallQtBinding(PreLaunchHook):
                 self._remove_existing_pyside(qt_binding_dir)
 
             for wheel_path, wheel_filename in downloaded:
-                self._extract_wheel(wheel_path, qt_binding_dir)
+                with zipfile.ZipFile(wheel_path, "r") as zip_ref:
+                    zip_ref.extractall(qt_binding_dir)
                 self.log.info("Extracted %s", wheel_filename)
 
             if not self._verify_extraction(qt_binding_dir):
@@ -383,21 +330,6 @@ class InstallQtBinding(PreLaunchHook):
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         return True
-
-    @staticmethod
-    def _extract_wheel(wheel_path: Path, dest_dir: Path) -> None:
-        """Extract wheel archive and restore Unix permissions on POSIX."""
-        with zipfile.ZipFile(wheel_path, "r") as zip_ref:
-            zip_ref.extractall(dest_dir)
-            if not sys.platform.startswith("win"):
-                for info in zip_ref.infolist():
-                    if info.is_dir():
-                        continue
-                    unix_mode = info.external_attr >> 16
-                    if unix_mode:
-                        extracted = dest_dir / info.filename
-                        if extracted.exists():
-                            os.chmod(extracted, unix_mode & 0o777)
 
     @staticmethod
     def _is_package_extracted(
@@ -450,24 +382,11 @@ class InstallQtBinding(PreLaunchHook):
                 shutil.rmtree(path)
 
     @staticmethod
-    def _find_plugins_dir(qt_binding_dir: Path) -> Path | None:
-        """Locate extracted PySide6 Qt plugins directory across platforms."""
-        pyside_dir = qt_binding_dir / "PySide6"
-        for candidate in (
-            pyside_dir / "plugins",
-            pyside_dir / "Qt" / "plugins",
-        ):
-            if candidate.is_dir():
-                return candidate
-        return None
-
-    @staticmethod
     def _verify_extraction(qt_binding_dir: Path) -> bool:
         """Verify PySide6 QtCore extension module and plugins exist."""
         pyside_dir = qt_binding_dir / "PySide6"
-        if not pyside_dir.is_dir():
-            return False
-        if InstallQtBinding._find_plugins_dir(qt_binding_dir) is None:
+        plugins_dir = pyside_dir / "plugins"
+        if not pyside_dir.is_dir() or not plugins_dir.is_dir():
             return False
 
         return any(

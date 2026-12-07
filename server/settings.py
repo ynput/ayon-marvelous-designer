@@ -3,7 +3,6 @@ from typing import Any
 
 from ayon_server.settings import (
     BaseSettingsModel,
-    MultiplatformPathModel,
     SettingsField,
 )
 
@@ -104,13 +103,9 @@ class PrelaunchModel(BaseSettingsModel):
             "Leave empty to auto-detect from Marvelous Designer's Qt."
         ),
     )
-    qt_binding_dir: MultiplatformPathModel = SettingsField(
-        default_factory=MultiplatformPathModel,
-        title="Qt Binding Directory",
-        description=(
-            "Platform-specific site-packages directory used by "
-            "Marvelous Designer's embedded Python."
-        ),
+    qt_binding_dir: str = SettingsField(
+        default="",
+        title="Qt Binding Directory"
     )
     plugins_dir: str = SettingsField(
         default="",
@@ -147,11 +142,7 @@ DEFAULT_MD_VALUES: dict[str, Any] = {
     "prelaunch_settings": {
         "install_qt_binding": True,
         "pyside6_version": "",
-        "qt_binding_dir": {
-            "windows": "C:/Users/Public/Documents/MarvelousDesigner/Configuration/python311/Lib/site-packages",  # noqa: E501
-            "darwin": "",
-            "linux": "",
-        },
+        "qt_binding_dir": "C:/Users/Public/Documents/MarvelousDesigner/Configuration/python311/Lib/site-packages",  # noqa: E501
         "plugins_dir": "/Users/Public/Documents/MarvelousDesigner/Configuration/Plugins",  # noqa: E501
     },
     "load": {
