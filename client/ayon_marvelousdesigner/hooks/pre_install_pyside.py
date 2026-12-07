@@ -73,7 +73,7 @@ class InstallQtBinding(PreLaunchHook):
         if qt_binding_dir is None:
             return
 
-        version = self.resolve_pyside6_version(prelaunch_settings)
+        version = self.resolve_pyside6_version()
         if self.extract_wheels(qt_binding_dir, version):
             self.log.info("PySide6 %s is ready.", version)
             self.launch_context.env["QtDir"] = qt_binding_dir.as_posix()
@@ -109,23 +109,12 @@ class InstallQtBinding(PreLaunchHook):
 
         return qt_binding_dir
 
-    def resolve_pyside6_version(self, prelaunch_settings: dict) -> str:
-        """Determine PySide6 version from override, MD Qt, or fallback.
-
-        Args:
-            prelaunch_settings (dict): Addon prelaunch settings dictionary.
+    def resolve_pyside6_version(self) -> str:
+        """Determine PySide6 version from MD's Qt or fallback.
 
         Returns:
             str: Target PySide6 version string.
         """
-        override = prelaunch_settings.get("pyside6_version", "")
-        if isinstance(override, str) and override.strip():
-            version = override.strip()
-            self.log.info(
-                "Using configured PySide6 version override: %s", version
-            )
-            return version
-
         detected = self._detect_qt_version()
         if detected:
             self.log.info(
