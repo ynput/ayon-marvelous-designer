@@ -47,9 +47,9 @@ class CreatePluginsModel(BaseSettingsModel):
 
 class BasicValidateModel(BaseSettingsModel):
     """Basic model for publisher settings validation."""
-    enabled: bool = SettingsField(title="Enabled")
-    optional: bool = SettingsField(title="Optional")
-    active: bool = SettingsField(title="Active")
+    enabled: bool = SettingsField(False, title="Enabled")
+    optional: bool = SettingsField(False, title="Optional")
+    active: bool = SettingsField(False, title="Active")
 
 
 class LoadPointCacheModel(BaseSettingsModel):
