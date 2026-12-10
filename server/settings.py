@@ -10,6 +10,7 @@ from ayon_server.settings import (
 class ProductTypeItemModel(BaseSettingsModel):
     _layout = "compact"
     product_type: str = SettingsField(
+        "",
         title="Product type",
         description="Product type name"
     )
