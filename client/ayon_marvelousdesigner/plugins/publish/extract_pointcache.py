@@ -5,7 +5,6 @@ in various formats (Alembic, OBJ, FBX) from Marvelous Designer.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import ClassVar
 
@@ -35,6 +34,7 @@ class ExtractPointCache(publish.Extractor, OptionalPyblishPluginMixin):
     label = "Extract PointCache (Alembic)"
     hosts: ClassVar[list[str]] = ["marvelousdesigner"]
     families: ClassVar[list[str]] = ["model", "pointcache"]
+    settings_category = "marvelous_designer"
     optional = True
     extension = "abc"
 
@@ -72,7 +72,7 @@ class ExtractPointCache(publish.Extractor, OptionalPyblishPluginMixin):
             self.extension,
             traits=[
                 Static(),
-                FileLocation(file_path=Path(stagingdir) / filename),
+                FileLocation(file_path=filepath),
                 Persistent(),
                 Geometry(),
                 Spatial(
@@ -180,13 +180,16 @@ class ExtractObj(ExtractPointCache):
             for extraction.
 
         """
+        if not self.is_active(instance.data):
+            return
+
         super().process(instance)
 
         stagingdir = self.staging_dir(instance)
         xml_filename = f"{instance.name}_meta_data.xml"
 
         xml_output = Path(stagingdir) / xml_filename
-        if os.path.exists(xml_output):
+        if xml_output.exists():
             xml_rep = Representation(
                 "xml",
                 traits=[
