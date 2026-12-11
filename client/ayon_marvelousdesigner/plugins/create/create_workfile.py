@@ -43,8 +43,11 @@ class CreateWorkfile(AutoCreator):
         if current_instance is not None:
             current_folder_path = current_instance["folderPath"]
 
-        if current_instance is None:
-            self.log.info("Auto-creating workfile instance...")
+        context_changed = current_instance is not None and (
+            current_folder_path != folder_path
+            or current_instance["task"] != task_name
+        )
+        if current_instance is None or context_changed:
             product_name = self.get_product_name(
                 project_name=project_name,
                 project_entity=project_entity,
@@ -54,33 +57,24 @@ class CreateWorkfile(AutoCreator):
                 host_name=host_name,
                 product_type=self.product_base_type,
             )
-            data = {
-                "folderPath": folder_path,
-                "task": task_name,
-                "variant": variant
-            }
-            current_instance = self.create_instance_in_context(product_name,
-                                                               data)
-        elif (
-            current_folder_path != folder_path
-            or current_instance["task"] != task_name
-        ):
-            # Update instance context if is not the same
-            product_name = self.get_product_name(
-                project_name=project_name,
-                project_entity=folder_entity,
-                folder_entity=folder_entity,
-                task_entity=task_entity,
-                variant=variant,
-                host_name=host_name,
-                product_type=self.product_base_type,
-            )
-            current_instance["folderPath"] = folder_path
-            current_instance["task"] = task_name
-            current_instance["productName"] = product_name
+            if current_instance is None:
+                self.log.info("Auto-creating workfile instance...")
+                data = {
+                    "folderPath": folder_path,
+                    "task": task_name,
+                    "variant": variant,
+                }
+                current_instance = self.create_instance_in_context(
+                    product_name, data
+                )
+            else:
+                current_instance["folderPath"] = folder_path
+                current_instance["task"] = task_name
+                current_instance["productName"] = product_name
+
         set_instance(
             instance_id=current_instance.get("instance_id"),
-            instance_data=current_instance.data_to_store()
+            instance_data=current_instance.data_to_store(),
         )
 
     def collect_instances(self) -> None:

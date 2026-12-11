@@ -9,13 +9,12 @@ from __future__ import annotations
 import json
 import platform
 import shutil
-import subprocess
 import sys
 import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import ClassVar, Union
+from typing import ClassVar
 
 from ayon_applications import LaunchTypes, PreLaunchHook
 
@@ -31,7 +30,7 @@ _PYSIDE6_PACKAGES = [
 
 
 class InstallQtBinding(PreLaunchHook):
-    """Install Qt binding to unreal's python packages."""
+    """Install Qt binding to Marvelous Designer's Python packages."""
 
     app_groups: ClassVar = {"marvelousdesigner"}
     order = 11
@@ -57,79 +56,6 @@ class InstallQtBinding(PreLaunchHook):
             self.launch_context.env["QT_PLUGIN_PATH"] = (
                 plugin_dir.as_posix()
             )
-
-    def install_pyside(
-            self, python_executable: str,
-            qt_binding_dir: Path) -> Union[int, None]:
-        """Install PySide6 python module to marvelous designer's python.
-
-        Installation requires administration rights that's why it is required
-        to use "pywin32" module which can execute command's and ask for
-        administration rights.
-
-        Note:
-            This is asking for administrative right always, no matter if
-            it is actually needed or not. Unfortunately getting
-            correct permissions for directory on Windows isn't that trivial.
-            You can either use `win32security` module or run `icacls` command
-            in subprocess and parse its output.
-
-        Returns:
-            Return code from the pip install process, or None
-            if installation fails.
-
-        """
-        args = [
-            python_executable,
-            "-m",
-            "pip",
-            "install",
-            # we need to specify exact version of PySide6 to make sure
-            # it is binary compatible with Marvelous Designer's python version
-            f"PySide6=={_PYSIDE6_VERSION}",
-            "--target",
-            qt_binding_dir.as_posix(),
-            "--ignore-installed",
-        ]
-
-        return self.pip_install(args)
-
-    def pip_install(self, args: list) -> Union[int, None]:
-        """Execute pip install command in subprocess.
-
-        Args:
-            args (list): List of command line arguments for pip install.
-
-        Returns:
-            bool or None: True if pip install was successful (return code 0),
-            None if an exception occurred during execution.
-
-        """
-        try:
-            # Parameters
-            # - use "-m pip" as module pip to install PySide2/6 and argument
-            #   "--ignore-installed" is to force install module to unreal
-            #   site-packages and make sure it is binary compatible
-
-            process = subprocess.Popen(
-                args, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, universal_newlines=True
-            )
-            process.communicate()
-
-        except PermissionError:
-            self.log.warning(
-                'Permission denied with command: "%s".', " ".join(args),
-                exc_info=True)
-        except OSError as error:
-            self.log.warning(
-                'OS error has occurred: "%s".', error, exc_info=True)
-        except subprocess.SubprocessError:
-            pass
-        else:
-            return process.returncode == 0
-
-        return None
 
     def extract_wheels(self, qt_binding_dir: Path) -> bool:
         """Download PySide6 wheels from PyPI to a temp dir and extract them.
