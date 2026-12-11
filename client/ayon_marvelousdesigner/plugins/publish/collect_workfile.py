@@ -22,29 +22,34 @@ class CollectWorkfile(pyblish.api.InstancePlugin):
         """
         context = instance.context
         current_file = context.data.get("currentFile")
-        filepath = Path(current_file)
         ayon_temp_dir = os.getenv("AYON_TEMP_DIR", "")
-        if ayon_temp_dir and filepath.parent == ayon_temp_dir:
-            self.log.warning("Deactivating workfile instance because no "
-                             "current filepath is found. Please save your "
-                             "workfile.")
+        if not current_file or (
+            ayon_temp_dir
+            and Path(current_file).parent.resolve()
+            == Path(ayon_temp_dir).resolve()
+        ):
+            self.log.warning(
+                "Deactivating workfile instance because no current "
+                "filepath is found. Please save your workfile."
+            )
             instance.data["publish"] = False
             return
 
-        ext = filepath.suffix
+        filepath = Path(current_file)
+        ext = filepath.suffix.lstrip(".")
         instance.data.update(
             {
                 "setMembers": [filepath.as_posix()],
                 "frameStart": context.data.get("frameStart", 1),
                 "frameEnd": context.data.get("frameEnd", 1),
                 "handleStart": context.data.get("handleStart", 1),
-                "handledEnd": context.data.get("handleEnd", 1),
+                "handleEnd": context.data.get("handleEnd", 1),
                 "representations": [
                     {
-                        "name": ext.lstrip("."),
-                        "ext": ext.lstrip("."),
+                        "name": ext,
+                        "ext": ext,
                         "files": filepath.name,
-                        "stagingDir": filepath.parent,
+                        "stagingDir": filepath.parent.as_posix(),
                     }
                 ],
             }
