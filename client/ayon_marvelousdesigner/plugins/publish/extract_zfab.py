@@ -1,7 +1,6 @@
 """Extract zfab Format Plugin for Marvelous Designer in Ayon."""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import ClassVar
 
@@ -35,14 +34,13 @@ class ExtractZFab(publish.Extractor):
         stagingdir = self.staging_dir(instance)
         extension = "zfab"
         filename = f"{instance.name}.{extension}"
-        filepath = os.path.join(stagingdir, filename)
+        filepath = Path(stagingdir) / filename
         target_fabric_index = instance.data["fabricIndex"]
 
-        fabric_api.ExportZFab(filepath, target_fabric_index)
+        fabric_api.ExportZFab(filepath.as_posix(), target_fabric_index)
 
         rep = Representation(extension, traits=[
-            FileLocation(
-                file_path=Path(stagingdir) / filename),
+            FileLocation(file_path=filepath),
             Static(),
             Persistent(),
         ])
@@ -52,7 +50,7 @@ class ExtractZFab(publish.Extractor):
         )
 
         self.log.info(
-            "Extracted instance '%: %s' to: %s",
+            "Extracted instance '%s: %s' to: %s",
             instance.name,
             rep.name,
             rep.get_trait(FileLocation).file_path,
