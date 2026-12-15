@@ -1,6 +1,6 @@
 name = "marvelous_designer"
 title = "Marvelous Designer"
-version = "1.1.4+dev"
+version = "1.1.5"
 
 client_dir = "ayon_marvelousdesigner"
 app_host_name = "marvelousdesigner"
